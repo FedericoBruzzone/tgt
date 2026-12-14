@@ -66,7 +66,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: td/
-          key: ${{ runner.os }}-${{ runner.arch }}-TDLib-${{ env.TDLIB_VERSION }}-${{ contains(matrix.feature, 'static') && 'static' || 'dynamic' }}
+          key: ${{ runner.os }}-${{ runner.arch }}-TDLib-${{ env.TDLIB_VERSION }}-${{ contains(matrix.feature, 'static') && 'static-v2' || 'dynamic' }}
 
       - name: Build TDLib
         if: steps.cache-tdlib-restore.outputs.cache-hit != 'true' && (contains(matrix.feature, 'local-tdlib') || contains(matrix.feature, 'pkg-config'))
@@ -188,17 +188,36 @@ jobs:
       - name: Install pkg-config
         if: contains(matrix.feature, 'pkg-config')
         run: |
-          mkdir pkg-config
-          cd pkg-config
-          curl -kLSsO http://ftp.gnome.org/pub/gnome/binaries/win32/dependencies/pkg-config_0.26-1_win32.zip
-          curl -kLSsO http://ftp.gnome.org/pub/gnome/binaries/win32/glib/2.28/glib_2.28.8-1_win32.zip
-          curl -kLSsO http://ftp.gnome.org/pub/gnome/binaries/win32/dependencies/gettext-runtime_0.18.1.1-2_win32.zip
-          unzip -q pkg-config_0.26-1_win32.zip -d pkg-config_0.26-1_win32
-          unzip -q glib_2.28.8-1_win32.zip -d glib_2.28.8-1_win32
-          unzip -q gettext-runtime_0.18.1.1-2_win32.zip -d gettext-runtime_0.18.1.1-2_win32
-          cp ./gettext-runtime_0.18.1.1-2_win32/bin/intl.dll ./pkg-config_0.26-1_win32/bin/
-          cp ./glib_2.28.8-1_win32/bin/* ./pkg-config_0.26-1_win32/bin/
-        shell: bash
+          $pkgConfigDir = Join-Path (Get-Location) "pkg-config"
+          New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
+
+          $archives = @(
+            @{
+              Uri = "http://ftp.gnome.org/pub/gnome/binaries/win32/dependencies/pkg-config_0.26-1_win32.zip"
+              File = "pkg-config_0.26-1_win32.zip"
+              Destination = "pkg-config_0.26-1_win32"
+            },
+            @{
+              Uri = "http://ftp.gnome.org/pub/gnome/binaries/win32/glib/2.28/glib_2.28.8-1_win32.zip"
+              File = "glib_2.28.8-1_win32.zip"
+              Destination = "glib_2.28.8-1_win32"
+            },
+            @{
+              Uri = "http://ftp.gnome.org/pub/gnome/binaries/win32/dependencies/gettext-runtime_0.18.1.1-2_win32.zip"
+              File = "gettext-runtime_0.18.1.1-2_win32.zip"
+              Destination = "gettext-runtime_0.18.1.1-2_win32"
+            }
+          )
+
+          foreach ($archive in $archives) {
+            $archivePath = Join-Path $pkgConfigDir $archive.File
+            Invoke-WebRequest -Uri $archive.Uri -OutFile $archivePath
+            Expand-Archive -Path $archivePath -DestinationPath (Join-Path $pkgConfigDir $archive.Destination) -Force
+          }
+
+          Copy-Item (Join-Path $pkgConfigDir "gettext-runtime_0.18.1.1-2_win32/bin/intl.dll") (Join-Path $pkgConfigDir "pkg-config_0.26-1_win32/bin/") -Force
+          Copy-Item (Join-Path $pkgConfigDir "glib_2.28.8-1_win32/bin/*") (Join-Path $pkgConfigDir "pkg-config_0.26-1_win32/bin/") -Force
+        shell: pwsh
 
       - name: Set PKG_CONFIG_PATH and bin
         if: contains(matrix.feature, 'pkg-config')
