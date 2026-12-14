@@ -294,9 +294,9 @@ impl TgBackend {
                                             new_position.insert(pos, update_chat.position);
                                             pos += 1;
                                         }
-                                        for j in 0..chat.positions.len() {
+                                        for (j, position) in chat.positions.iter().enumerate() {
                                             if j != i {
-                                                new_position.insert(pos, chat.positions[j].clone());
+                                                new_position.insert(pos, position.clone());
                                                 pos += 1;
                                             }
                                         }
